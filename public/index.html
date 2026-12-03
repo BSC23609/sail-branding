@@ -123,6 +123,13 @@ a.btn.wa{background:#1e8e4e;color:#fff;text-decoration:none;display:inline-block
 .qt-foot{font-size:11.5px;color:var(--muted);border-top:1px dashed var(--line);padding-top:7px;margin-top:auto}
 .qt-none{font-size:13px;padding:14px 0}
 .dash-bar{display:flex;justify-content:flex-end;margin-bottom:12px}
+.yearbar{display:inline-flex;align-items:center;gap:6px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:3px;margin-bottom:12px}
+.yb-btn{width:32px;height:32px;border:0;border-radius:7px;background:#f1f3f7;color:var(--navy);font-size:20px;line-height:1;cursor:pointer}
+.yb-btn:hover{background:#e3e8f2}
+.yb-mid{display:flex;flex-direction:column;align-items:center;min-width:150px;padding:0 6px}
+.yb-mid b{font-size:14px;color:var(--navy)}.yb-mid span{font-size:11px;color:var(--muted)}
+.stmt-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap}
+.stmt-top .seg{margin-bottom:12px}
 .seg{display:inline-flex;background:#fff;border:1px solid var(--line);border-radius:10px;padding:3px;gap:2px}
 .seg button{border:0;background:none;padding:7px 14px;border-radius:7px;font:inherit;font-size:13px;font-weight:600;color:var(--muted);cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
 .seg button.on{background:var(--navy);color:#fff}
@@ -147,6 +154,8 @@ a.btn.wa{background:#1e8e4e;color:#fff;text-decoration:none;display:inline-block
   .card h2{font-size:14px;flex-wrap:wrap}
   .card h2 .hint{display:block;width:100%;font-size:11.5px}
   .dash-bar{justify-content:stretch}
+  .yearbar{display:flex;width:100%}.yb-mid{flex:1}
+  .stmt-top{flex-direction:column;align-items:stretch;gap:0}
   .seg{width:100%}.seg button{flex:1;justify-content:center;padding:8px 6px;font-size:12.5px}
   .qgrid,.qgrid.q4{grid-template-columns:1fr}
   .qt-big .v{font-size:20px}
@@ -213,8 +222,8 @@ const DEFAULT_CATS = ['Gifting - T-shirts','Gifting - Stationery','Gifting - Oth
 const CLAIMS = ['Not claimed','Draft invoice sent','Claim submitted to SAIL','Claim received'];
 const DEFAULT_NOTIFY = {budgetWa:[], claimsWa:[], pendingDays:7, claimDays:30, warnDays:7};
 const DEFAULT_CFG = {rate:100, giftCapPct:25, lapse:false, releases:{}, categories:DEFAULT_CATS, notify:DEFAULT_NOTIFY};
-let _dp='all'; try{_dp=localStorage.getItem('sail.dashProd')||'all';}catch(_){}
-const S = {dashProd:_dp, me:null, cfg:{...DEFAULT_CFG}, lifting:{}, acts:[], files:[], storage:{ready:false}, tab:'dash', fy:null, asOf:null, loaded:{cfg:false,lift:false,act:false}, readonly:false, actFilter:{prod:'',status:'',q:''}};
+let _dp='all',_sp='all'; try{_dp=localStorage.getItem('sail.dashProd')||'all';_sp=localStorage.getItem('sail.stmtProd')||'all';}catch(_){}
+const S = {dashProd:_dp, stmtProd:_sp, me:null, cfg:{...DEFAULT_CFG}, lifting:{}, acts:[], files:[], storage:{ready:false}, tab:'dash', fy:null, asOf:null, loaded:{cfg:false,lift:false,act:false}, readonly:false, actFilter:{prod:'',status:'',q:''}};
 
 /* ---------- date / FY helpers ---------- */
 const pad = n => String(n).padStart(2,'0');
@@ -405,6 +414,7 @@ async function load(){
     S.cfg={...DEFAULT_CFG,...d.config}; if(!S.cfg.categories?.length)S.cfg.categories=DEFAULT_CATS;
     S.lifting=d.lifting; S.acts=d.activities; S.files=d.files||[]; S.storage=d.storage||{ready:false}; S.err=null;
     S.loaded={cfg:true,lift:true,act:true};
+    fillYears();
   }catch(e){ if(e.message!=='Signed out') S.err='Could not load data: '+e.message; }
   if(S.me||S.guest){ showApp(); if(!document.getElementById('mbg') && !(document.activeElement&&/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)&&document.activeElement.closest('#main'))) render(); }
 }
@@ -451,11 +461,31 @@ async function init(){
   }catch(e){showLogin('Could not reach the server: '+e.message);}
   setInterval(()=>{if((S.me||S.guest)&&document.visibilityState==='visible'&&document.getElementById('app').style.display!=='none')load();},30000);
 }
+/* Years offered: every year that has data, plus 2 years back and 3 ahead of today, plus the one on screen.
+   The ◀ ▶ buttons go past that range, so any financial year can be opened and filled in. */
+function dataYears(){
+  const ys=new Set();
+  Object.values(S.lifting||{}).forEach(r=>{ if(r?.month){const [y,m]=r.month.split('-').map(Number); ys.add(m>=4?y:y-1);} });
+  (S.acts||[]).forEach(a=>{ const fy=+String(a.pot||'').split('_')[1]; if(fy) ys.add(fy); });
+  return ys;
+}
+function fillYears(){
+  const sel=document.getElementById('fySel'); if(!sel) return;
+  const cur=fyOfDate(new Date()), ys=dataYears();
+  for(let y=cur-2;y<=cur+3;y++) ys.add(y);
+  ys.add(S.fy);
+  const list=[...ys].sort((a,b)=>b-a);
+  sel.innerHTML=list.map(y=>`<option value="${y}" ${y===S.fy?'selected':''}>${fyLabel(y)}${dataYears().has(y)?'':' · empty'}</option>`).join('');
+}
+function setFy(y){ S.fy=y; fillYears(); render(); }
+function yearBar(){
+  const has=dataYears().has(S.fy);
+  return `<div class="yearbar"><button class="yb-btn" data-fy="${S.fy-1}" title="Previous year" aria-label="Previous financial year">‹</button><div class="yb-mid"><b>${fyLabel(S.fy)}</b><span>Apr ${S.fy} – Mar ${S.fy+1}${has?'':' · nothing entered yet'}</span></div><button class="yb-btn" data-fy="${S.fy+1}" title="Next year" aria-label="Next financial year">›</button></div>`;
+}
 function setupHeader(){
   const sel=document.getElementById('fySel');
-  const cur=fyOfDate(new Date());
-  for(let y=cur+1;y>=2025;y--){const o=document.createElement('option');o.value=y;o.textContent=fyLabel(y);if(y===cur)o.selected=true;sel.appendChild(o);}
-  sel.onchange=()=>{S.fy=+sel.value;render();};
+  fillYears();
+  sel.onchange=()=>setFy(+sel.value);
   const a=document.getElementById('asOf');a.value=S.asOf;a.onchange=()=>{S.asOf=a.value||todayStr();a.value=S.asOf;render();};
   document.getElementById('bell').onclick=openBell;
   document.getElementById('tabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.tab=b.dataset.t;document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('on',x===b));render();};
@@ -525,7 +555,7 @@ function renderDash(){
   const upcoming = S.acts.filter(a=>a.status==='Sent to SAIL'&&show.some(P=>P.k===a.prod)).sort((a,b)=>(a.submittedOn||'').localeCompare(b.submittedOn||''));
   const pend = upcoming.length?`<table><thead><tr><th>Activity</th><th>Product</th><th>Budget from</th><th>Sent on</th><th class="n">Amount</th></tr></thead><tbody>${upcoming.slice(0,8).map(a=>{const P=PRODS.find(p=>p.k===a.prod);const[,fy,q]=a.pot.split('_');return `<tr><td>${esc(a.title)}${isGift(a.category)?' <span class="chip c-info">Gifting</span>':''}</td><td class="${P.cls}">${P.name}</td><td>${qLabel(+fy,+q.slice(1))}</td><td>${a.submittedOn?fmtD(new Date(a.submittedOn)):'—'}</td><td class="n">${inr(a.estAmount)}</td></tr>`;}).join('')}</tbody></table>`:'<div class="empty">Nothing waiting on SAIL right now.</div>';
 
-  return `<div class="dash-bar">${sw}</div><div class="grid ${single?'':'g2'}">${cards}</div>
+  return `<div class="stmt-top">${yearBar()}${sw}</div><div class="grid ${single?'':'g2'}">${cards}</div>
   <div class="card" style="margin-top:14px"><h2>Monthly lifting — ${fyLabel(S.fy)}${single?' · '+show[0].name:''}</h2>${chart(show.map(P=>P.k))}</div>
   <div class="card" style="margin-top:14px"><h2>Waiting for SAIL approval</h2><div class="tw">${pend}</div></div>`;
 }
@@ -561,7 +591,7 @@ function renderLift(){
       </select></td>
       <td style="white-space:nowrap"><button class="btn sec sm" data-docs="lifting|HR_${m.key}|HR Coil · ${m.label}">HR 📎 ${filesFor('lifting','HR_'+m.key).length}</button> <button class="btn sec sm" data-docs="lifting|STR_${m.key}|Structural · ${m.label}">STR 📎 ${filesFor('lifting','STR_'+m.key).length}</button></td></tr>`;}).join('');
   const T=p=>ms.reduce((a,m)=>a+tonnes(p,m.key),0);
-  return `<div class="card"><h2>Monthly lifting — ${fyLabel(S.fy)}</h2>
+  return yearBar()+`<div class="card"><h2>Monthly lifting — ${fyLabel(S.fy)}</h2>
     <p class="hint" style="margin-top:-4px">Enter tonnes lifted from SAIL each month. Budget = tonnes × ₹${S.cfg.rate}. Changes save automatically when you leave a cell. Use <b>SAIL release</b> only when SAIL makes an exception (e.g. releasing a month early) or holds a release. Use <b>📎</b> to attach SAIL invoices and credit notes for that month.</p>
     <div class="tw"><table><thead><tr><th>Month</th><th>Qtr</th><th>HR Coil (t)</th><th class="n">HR budget</th><th>Structural (t)</th><th class="n">Structural budget</th><th>SAIL release</th><th>Documents</th></tr></thead>
     <tbody>${rows}<tr class="tot"><td>Total</td><td></td><td class="n">${tn(T('HR'))} t</td><td class="n">${inr(T('HR')*S.cfg.rate)}</td><td class="n">${tn(T('STR'))} t</td><td class="n">${inr(T('STR')*S.cfg.rate)}</td><td></td><td></td></tr></tbody></table></div></div>`;
@@ -583,7 +613,7 @@ function renderActs(){
       <td><span class="chip ${chip(a.status)}">${a.status}</span>${a.sailRef?`<div class="hint">Ref ${esc(a.sailRef)}</div>`:''}</td>
       <td class="n">${inr(amt)}</td>
       <td><button class="btn sec sm" data-edit="${a.id}">${S.readonly?'View':'Open'}</button></td></tr>`;}).join('');
-  return `<div class="card"><div class="toolbar">
+  return yearBar()+`<div class="card"><div class="toolbar">
       <select id="fProd" style="width:auto"><option value="">All products</option>${PRODS.map(p=>`<option value="${p.k}" ${f.prod===p.k?'selected':''}>${p.name}</option>`).join('')}</select>
       <select id="fStatus" style="width:auto"><option value="">All statuses</option>${STATUSES.map(s=>`<option ${f.status===s?'selected':''}>${s}</option>`).join('')}</select>
       <input id="fQ" placeholder="Search title, vendor, SAIL ref…" value="${esc(f.q)}" style="width:240px;border:1px solid #cdd3dd;border-radius:6px;padding:6px 8px">
@@ -707,7 +737,8 @@ function renderStmt(){
   if(!S.loaded.lift) return '<div class="empty">Loading…</div>';
   const fmt2=v=>(+v||0).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
   const blocks=[];
-  PRODS.forEach(P=>{[1,2,3,4].forEach(q=>{
+  const sprods=PRODS.filter(P=>S.stmtProd==='all'||S.stmtProd===P.k);
+  sprods.forEach(P=>{[1,2,3,4].forEach(q=>{
     const p=pot(P.k,S.fy,q);
     const months=fyMonths(S.fy).filter(m=>m.q===q);
     const ex=S.acts.filter(a=>a.pot===p.id).sort((a,b)=>(a.invoiceDate||a.plannedOn||'').localeCompare(b.invoiceDate||b.plannedOn||''));
@@ -739,9 +770,11 @@ function renderStmt(){
       </tbody></table></div></div>`);
   });});
   const curQ=(()=>{const m=asOfDate().getMonth()+1;return m>=4?Math.floor((m-4)/3)+1:4;})();
-  const dlBar=`<div class="card toolbar" style="margin-bottom:14px"><b>Download report</b><select id="dlQ" style="width:auto;border:1px solid #cdd3dd;border-radius:6px;padding:6px 8px">${[1,2,3,4].map(q=>`<option value="${q}" ${q===(curQ===1?4:curQ-1)?'selected':''}>Q${q} lifting (${MON[(q-1)*3]}–${MON[(q-1)*3+2]}) · ${fyLabel(S.fy)}</option>`).join('')}<option value="all">All quarters · ${fyLabel(S.fy)}</option></select><button class="btn" id="dlBtn">Download Excel</button><span class="hint">HR Coil and Structural blocks in your sheet format, plus a summary tab</span></div>`;
+  const seg=`<div class="seg">${[['all','All products'],...PRODS.map(P=>[P.k,P.name])].map(([k,l])=>`<button data-sp="${k}" class="${S.stmtProd===k?'on':''}">${k!=='all'?`<span class="dot" style="background:${PRODS.find(P=>P.k===k).color}"></span>`:''}${l}</button>`).join('')}</div>`;
+  const pname=S.stmtProd==='all'?'HR Coil and Structural':PRODS.find(P=>P.k===S.stmtProd).name;
+  const dlBar=`<div class="stmt-top">${yearBar()}${seg}</div><div class="card toolbar" style="margin-bottom:14px"><b>Download report</b><select id="dlQ" style="width:auto;border:1px solid #cdd3dd;border-radius:6px;padding:6px 8px">${[1,2,3,4].map(q=>`<option value="${q}" ${q===(curQ===1?4:curQ-1)?'selected':''}>Q${q} lifting (${MON[(q-1)*3]}–${MON[(q-1)*3+2]}) · ${fyLabel(S.fy)}</option>`).join('')}<option value="all">All quarters · ${fyLabel(S.fy)}</option></select><button class="btn" id="dlBtn">Download Excel</button><span class="hint">${pname} in your sheet format, plus a summary tab</span></div>`;
   return dlBar+`<div class="toolbar"><span class="hint">Each block is one quarter's lifting and the expenses charged to it. Totals deduct every activity except Rejected ones (shown greyed), including Drafts. Click an expense to open it; 📎 shows attached documents.</span><span class="sp"></span>${S.guest?'':`<button class="btn" id="newAct" ${S.readonly?'disabled':''}>+ New activity</button>`}</div>`+
-    (blocks.length?blocks.join(''):'<div class="card empty">No lifting or expenses entered for this year yet. Start on the Lifting entry tab.</div>');
+    (blocks.length?blocks.join(''):`<div class="card empty">No ${S.stmtProd==='all'?'':pname+' '}lifting or expenses entered for ${fyLabel(S.fy)} yet. Start on the Lifting entry tab.</div>`);
 }
 
 /* ---------- Excel export (sheet format) ---------- */
@@ -792,7 +825,7 @@ function addBlock(ws,r,P,fy,q){
 }
 const INR2='[>=10000000]##\\,##\\,##\\,##0.00;[>=100000]##\\,##\\,##0.00;##,##0.00', INR0='[>=10000000]##\\,##\\,##\\,##0;[>=100000]##\\,##\\,##0;##,##0';
 function setCols(ws){[24,13,16,14,34,22,22,26].forEach((w,i)=>ws.getColumn(i+1).width=w);ws.pageSetup={orientation:'landscape',paperSize:9,fitToPage:true,fitToWidth:1,fitToHeight:0};ws.views=[{showGridLines:false}];}
-function summarySheet(wb,fy,qs){
+function summarySheet(wb,fy,qs,prods=PRODS){
   const ws=wb.addWorksheet('Summary');setCols(ws);
   const YEL={type:'pattern',pattern:'solid',fgColor:{argb:'FFFFFF00'}};
   ws.mergeCells(1,1,1,8);const t=ws.getCell(1,1);t.value=`SAIL Branding Budget — ${fyLabel(fy)} — Bharat Steel (Chennai) Pvt. Ltd.`;t.font={bold:true,size:14};t.alignment={horizontal:'center'};t.fill=YEL;
@@ -800,17 +833,18 @@ function summarySheet(wb,fy,qs){
   const hd=['Product','Lifting quarter','Tonnes','Budget accrued','Use window','Draft / pending SAIL','Approved / spent','Balance / Excess'];
   hd.forEach((x,i)=>{const c=ws.getCell(4,i+1);c.value=x;c.font={bold:true};c.fill=YEL;c.border={top:{style:'thin'},left:{style:'thin'},bottom:{style:'thin'},right:{style:'thin'}};});
   let r=5;
-  PRODS.forEach(P=>qs.forEach(q=>{const p=pot(P.k,fy,q);
+  prods.forEach(P=>qs.forEach(q=>{const p=pot(P.k,fy,q);
     const vals=[P.name,qLabel(fy,q),p.t,p.accrued,`${fmtMY(p.useFrom)} – ${fmtMY(p.useTo)}`,p.planned+p.pending,p.approved+p.spent,p.released?p.balance:p.accrued-p.used];
     vals.forEach((v,i)=>{const c=ws.getCell(r,i+1);c.value=v;c.border={top:{style:'thin'},left:{style:'thin'},bottom:{style:'thin'},right:{style:'thin'}};if(i===2)c.numFmt='#,##0.000';if(i>=3&&i!==4)c.numFmt=(typeof v==='number'&&v<0)?'-#,##0;-#,##0':INR0;});
     if(vals[7]<0){const c=ws.getCell(r,8);c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFC00000'}};c.font={bold:true,color:{argb:'FFFFFFFF'}};}
     r++;}));
 }
-async function buildReport(ExcelJS,fy,which){
+async function buildReport(ExcelJS,fy,which,prodKey='all'){
   const wb=new ExcelJS.Workbook();wb.creator='SAIL Branding Budget Tracker';
   const qs=which==='all'?[1,2,3,4]:[+which];
-  summarySheet(wb,fy,qs);
-  qs.forEach(q=>{const ws=wb.addWorksheet(`Q${q} ${MON[(q-1)*3]}-${MON[(q-1)*3+2]} Lifting`);setCols(ws);let r=1;PRODS.forEach(P=>{r=addBlock(ws,r,P,fy,q);});});
+  const prods=PRODS.filter(P=>prodKey==='all'||prodKey===P.k);
+  summarySheet(wb,fy,qs,prods);
+  qs.forEach(q=>{const ws=wb.addWorksheet(`Q${q} ${MON[(q-1)*3]}-${MON[(q-1)*3+2]} Lifting`);setCols(ws);let r=1;prods.forEach(P=>{r=addBlock(ws,r,P,fy,q);});});
   return wb.xlsx.writeBuffer();
 }
 async function downloadReport(){
@@ -818,10 +852,10 @@ async function downloadReport(){
   btn.disabled=true;btn.textContent='Preparing…';
   try{
     const ExcelJS=await loadExcel();
-    const buf=await buildReport(ExcelJS,S.fy,which);
+    const buf=await buildReport(ExcelJS,S.fy,which,S.stmtProd);
     const fyTag=`FY${String(S.fy).slice(2)}-${String(S.fy+1).slice(2)}`;
     const url=URL.createObjectURL(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
-    const a=document.createElement('a');a.href=url;a.download=`SAIL_Branding_${which==='all'?'All_Quarters':'Q'+which}_${fyTag}.xlsx`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),4000);
+    const a=document.createElement('a');a.href=url;a.download=`SAIL_Branding_${S.stmtProd==='all'?'':(S.stmtProd==='HR'?'HR_':'STRL_')}${which==='all'?'All_Quarters':'Q'+which}_${fyTag}.xlsx`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),4000);
   }catch(e){ toast('Download failed: '+(e?.message||e)); }
   finally{btn.disabled=false;btn.textContent='Download Excel';}
 }
@@ -1035,6 +1069,8 @@ function bind(){
     try{await navigator.clipboard.writeText(csv);toast('Copied — paste into Excel');}catch(_){toast('Copy was blocked by the browser');}
   };
   if(g('dlBtn')) g('dlBtn').onclick=downloadReport;
+  document.querySelectorAll('[data-fy]').forEach(b=>b.onclick=()=>setFy(+b.dataset.fy));
+  document.querySelectorAll('[data-sp]').forEach(b=>b.onclick=()=>{S.stmtProd=b.dataset.sp;try{localStorage.setItem('sail.stmtProd',S.stmtProd);}catch(_){}render();});
   document.querySelectorAll('[data-dp]').forEach(b=>b.onclick=()=>{S.dashProd=b.dataset.dp;try{localStorage.setItem('sail.dashProd',S.dashProd);}catch(_){}render();});
   if(g('tEdit')) g('tEdit').onclick=()=>{g('tView').style.display='none';g('tEditBox').style.display='';g('tEdit').style.display='none';};
   if(g('tCancel')) g('tCancel').onclick=()=>render();
