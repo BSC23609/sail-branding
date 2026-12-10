@@ -123,6 +123,16 @@ a.btn.wa{background:#1e8e4e;color:#fff;text-decoration:none;display:inline-block
 .qt-foot{font-size:11.5px;color:var(--muted);border-top:1px dashed var(--line);padding-top:7px;margin-top:auto}
 .qt-none{font-size:13px;padding:14px 0}
 .dash-bar{display:flex;justify-content:flex-end;margin-bottom:12px}
+.tcard{margin-bottom:14px}
+.tgrid{display:grid;gap:12px}.tgrid.c1{grid-template-columns:minmax(0,420px)}.tgrid.c3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.tb{border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:8px}
+.tb-all{background:#f5f8fe;border-color:#cfdaf0}
+.tb-h{display:flex;align-items:center;gap:7px;font-weight:700;font-size:13.5px}
+.tb-big .l{font-size:11.5px;color:var(--muted)}.tb-big .v{font-size:24px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.2}
+.tb-big.pos .v{color:var(--ok)}.tb-big.neg .v{color:var(--bad)}
+.tb-rows{display:flex;flex-direction:column;gap:4px;font-size:12.5px}
+.tb-rows>div{display:flex;justify-content:space-between;gap:8px;font-variant-numeric:tabular-nums}
+.tb-rows>div>span:first-child{color:var(--muted)}.tb-rows .sub{font-size:11.5px}
 .yearbar{display:inline-flex;align-items:center;gap:6px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:3px;margin-bottom:12px}
 .yb-btn{width:32px;height:32px;border:0;border-radius:7px;background:#f1f3f7;color:var(--navy);font-size:20px;line-height:1;cursor:pointer}
 .yb-btn:hover{background:#e3e8f2}
@@ -158,6 +168,7 @@ a.btn.wa{background:#1e8e4e;color:#fff;text-decoration:none;display:inline-block
   .stmt-top{flex-direction:column;align-items:stretch;gap:0}
   .seg{width:100%}.seg button{flex:1;justify-content:center;padding:8px 6px;font-size:12.5px}
   .qgrid,.qgrid.q4{grid-template-columns:1fr}
+  .tgrid.c1,.tgrid.c3{grid-template-columns:1fr}
   .qt-big .v{font-size:20px}
   .form{grid-template-columns:1fr!important}
   .f.w2,.f.w3{grid-column:auto}
@@ -542,6 +553,39 @@ function quarterTile(x,P){
     <div class="qt-foot">Spend in ${spend} · ${fmtD(x.useFrom)} – ${fmtD(x.useTo)}</div>
   </div>`;
 }
+/* Financial-year totals for one product: what was earned, what is used, what is left. */
+function fyTotals(k){
+  const pots=potsFor(k,S.fy), now=asOfDate();
+  const t={tonnes:0,budget:0,used:0,usable:0,locked:0,ended:0,excess:0,gift:0};
+  pots.forEach(p=>{
+    t.tonnes+=p.t; t.budget+=p.accrued; t.used+=p.used; t.gift+=p.gift;
+    const left=p.accrued-p.used;
+    if(left<0) t.excess+=-left;
+    else if(now<p.useFrom && p.released<p.accrued) t.locked+=left;
+    else if(now<=p.useTo) t.usable+=left;
+    else t.ended+=left;
+  });
+  t.balance=t.budget-t.used;
+  return t;
+}
+function totalsCard(show){
+  const rows=show.map(P=>({P,t:fyTotals(P.k)}));
+  if(rows.length>1){ const s={tonnes:0,budget:0,used:0,usable:0,locked:0,ended:0,excess:0,gift:0,balance:0}; rows.forEach(r=>Object.keys(s).forEach(k=>s[k]+=r.t[k])); rows.push({P:{name:'Both products',color:'var(--navy)',total:true},t:s}); }
+  const col=({P,t})=>{const neg=t.balance<0;return `<div class="tb ${P.total?'tb-all':''}">
+    <div class="tb-h"><span class="dot" style="background:${P.color}"></span>${P.name}</div>
+    <div class="tb-big ${neg?'neg':'pos'}"><div class="l">${neg?'Net excess':'Total budget available'}</div><div class="v">${neg?'−'+inr(-t.balance):inr(t.balance)}</div></div>
+    <div class="tb-rows">
+      <div><span>Budget earned</span><b>${inr(t.budget)}</b></div>
+      <div><span>Used</span><b>${inr(t.used)}</b></div>
+      <div class="sub"><span>Usable now</span><span style="color:var(--ok)">${inr(t.usable)}</span></div>
+      <div class="sub"><span>Unlocks later</span><span>${inr(t.locked)}</span></div>
+      ${t.ended?`<div class="sub"><span>Unused, window ended</span><span style="color:var(--warn)">${inr(t.ended)}</span></div>`:''}
+      ${t.excess?`<div class="sub"><span>Over budget in quarters</span><span style="color:var(--bad)">−${inr(t.excess)}</span></div>`:''}
+    </div></div>`;};
+  return `<div class="card tcard"><h2>Total budget <span class="hint" style="font-weight:400">${fyLabel(S.fy)} · all quarters of the year added up · as of ${fmtD(asOfDate())}</span></h2>
+    <div class="tgrid c${rows.length}">${rows.map(col).join('')}</div>
+    <div class="hint" style="margin-top:8px">Usable now = left in quarters whose spend window is open today. Unlocks later = earned but its spend quarter hasn't started. The boxes below show each quarter on its own.</div></div>`;
+}
 function renderDash(){
   if(!S.loaded.lift) return '<div class="empty">Loading lifting data…</div>';
   const show=PRODS.filter(P=>S.dashProd==='all'||S.dashProd===P.k), single=show.length===1;
@@ -555,7 +599,7 @@ function renderDash(){
   const upcoming = S.acts.filter(a=>a.status==='Sent to SAIL'&&show.some(P=>P.k===a.prod)).sort((a,b)=>(a.submittedOn||'').localeCompare(b.submittedOn||''));
   const pend = upcoming.length?`<table><thead><tr><th>Activity</th><th>Product</th><th>Budget from</th><th>Sent on</th><th class="n">Amount</th></tr></thead><tbody>${upcoming.slice(0,8).map(a=>{const P=PRODS.find(p=>p.k===a.prod);const[,fy,q]=a.pot.split('_');return `<tr><td>${esc(a.title)}${isGift(a.category)?' <span class="chip c-info">Gifting</span>':''}</td><td class="${P.cls}">${P.name}</td><td>${qLabel(+fy,+q.slice(1))}</td><td>${a.submittedOn?fmtD(new Date(a.submittedOn)):'—'}</td><td class="n">${inr(a.estAmount)}</td></tr>`;}).join('')}</tbody></table>`:'<div class="empty">Nothing waiting on SAIL right now.</div>';
 
-  return `<div class="stmt-top">${yearBar()}${sw}</div><div class="grid ${single?'':'g2'}">${cards}</div>
+  return `<div class="stmt-top">${yearBar()}${sw}</div>${totalsCard(show)}<div class="grid ${single?'':'g2'}">${cards}</div>
   <div class="card" style="margin-top:14px"><h2>Monthly lifting — ${fyLabel(S.fy)}${single?' · '+show[0].name:''}</h2>${chart(show.map(P=>P.k))}</div>
   <div class="card" style="margin-top:14px"><h2>Waiting for SAIL approval</h2><div class="tw">${pend}</div></div>`;
 }
