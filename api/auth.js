@@ -8,9 +8,12 @@ export default route(async (req, res) => {
 
   if (b.action === 'login') {
     const email = String(b.email || '').trim().toLowerCase();
-    const rows = await sql`SELECT id, email, name, role, pw_hash, active FROM sail_users WHERE email = ${email}`;
+    // Email, or the group username set from the hub (sail_users.username; to_jsonb works before that column exists)
+    const rows = await sql`SELECT id, email, name, role, pw_hash, active FROM sail_users s
+                           WHERE email = ${email} OR lower(to_jsonb(s)->>'username') = ${email}
+                           ORDER BY (email = ${email}) DESC LIMIT 1`;
     const u = rows[0];
-    if (!u || !u.active || !checkPassword(b.password || '', u.pw_hash)) return send(res, 401, { error: 'Wrong email or password' });
+    if (!u || !u.active || !checkPassword(b.password || '', u.pw_hash)) return send(res, 401, { error: 'Wrong email/username or password' });
     setSession(req, res, u.id);
     return send(res, 200, { user: { id: u.id, email: u.email, name: u.name, role: u.role } });
   }
