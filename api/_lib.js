@@ -14,7 +14,7 @@ export function setSql(fn) { _sql = fn; _ready = null; } // local tests only
 
 export const DEFAULT_CATS = ['Gifting - T-shirts', 'Gifting - Stationery', 'Gifting - Other', 'Signage / Hoarding', 'Shop / Yard branding', 'Vehicle branding', 'Print & Brochures', 'Digital / Social media', 'Dealer & customer meet', 'Other'];
 export const DEFAULT_CFG = {
-  rate: 100, giftCapPct: 25, lapse: false, releases: { '2026-04': 'early' }, categories: DEFAULT_CATS, publicView: true,
+  rate: 100, gstPct: 18, giftCapPct: 25, lapse: false, releases: { '2026-04': 'early' }, categories: DEFAULT_CATS, publicView: true,
   notify: { budgetWa: [], claimsWa: [], pendingDays: 7, claimDays: 30, warnDays: 7 }
 };
 

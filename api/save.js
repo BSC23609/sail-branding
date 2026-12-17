@@ -21,6 +21,7 @@ function cleanActivity(a) {
     claimStatus: CLAIMS.includes(a.claimStatus) ? a.claimStatus : 'Not claimed', claimSubmittedOn: date(a.claimSubmittedOn),
     cnNo: str(a.cnNo, 100), cnDate: date(a.cnDate), cnAmount: num(a.cnAmount),
     giftReason: str(a.giftReason, 1000), giftSailRef: str(a.giftSailRef, 100),
+    gstPct: num(a.gstPct), withGst: num(a.withGst), receivedAmount: num(a.receivedAmount), receivedOn: date(a.receivedOn),
     remarks: str(a.remarks, 1000), createdAt: str(a.createdAt, 40), updatedAt: new Date().toISOString()
   };
   const errs = [];
@@ -28,8 +29,9 @@ function cleanActivity(a) {
   if (!['HR', 'STR'].includes(out.prod)) errs.push('product');
   if (!POT_RE.test(out.pot || '') || !out.pot.startsWith(out.prod + '_')) errs.push('budget quarter');
   if (!STATUSES.includes(out.status)) errs.push('status');
-  ['estAmount', 'approvedAmount', 'actualAmount', 'cnAmount'].forEach(k => { if (Number.isNaN(out[k])) errs.push(k); });
-  ['plannedOn', 'submittedOn', 'approvedOn', 'invoiceDate', 'claimSubmittedOn', 'cnDate'].forEach(k => { if (out[k] === 'bad') errs.push(k); });
+  ['estAmount', 'approvedAmount', 'actualAmount', 'cnAmount', 'gstPct', 'withGst', 'receivedAmount'].forEach(k => { if (Number.isNaN(out[k])) errs.push(k); });
+  if (out.gstPct !== null && out.gstPct > 100) errs.push('GST %');
+  ['plannedOn', 'submittedOn', 'approvedOn', 'invoiceDate', 'claimSubmittedOn', 'cnDate', 'receivedOn'].forEach(k => { if (out[k] === 'bad') errs.push(k); });
   return { out, errs };
 }
 
@@ -41,7 +43,7 @@ function cleanConfig(c) {
   const n = c.notify || {};
   const int = (v, d) => Math.max(1, Math.min(365, parseInt(v, 10) || d));
   return {
-    rate: Math.max(0, +c.rate || 0), giftCapPct: Math.min(100, Math.max(0, +c.giftCapPct || 0)), lapse: !!c.lapse, publicView: c.publicView !== false,
+    rate: Math.max(0, +c.rate || 0), gstPct: Math.min(100, Math.max(0, c.gstPct === undefined || c.gstPct === null || c.gstPct === '' ? 18 : +c.gstPct || 0)), giftCapPct: Math.min(100, Math.max(0, +c.giftCapPct || 0)), lapse: !!c.lapse, publicView: c.publicView !== false,
     releases, categories: cats.length ? cats : DEFAULT_CFG.categories,
     notify: { budgetWa: wa(n.budgetWa), claimsWa: wa(n.claimsWa), pendingDays: int(n.pendingDays, 7), claimDays: int(n.claimDays, 30), warnDays: int(n.warnDays, 7) },
     terms: str(c.terms, 20000), termsUpdatedBy: str(c.termsUpdatedBy, 120), termsUpdatedAt: str(c.termsUpdatedAt, 40)
