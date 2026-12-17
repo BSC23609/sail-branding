@@ -21,7 +21,7 @@ function cleanActivity(a) {
     claimStatus: CLAIMS.includes(a.claimStatus) ? a.claimStatus : 'Not claimed', claimSubmittedOn: date(a.claimSubmittedOn),
     cnNo: str(a.cnNo, 100), cnDate: date(a.cnDate), cnAmount: num(a.cnAmount),
     giftReason: str(a.giftReason, 1000), giftSailRef: str(a.giftSailRef, 100),
-    gstPct: num(a.gstPct), withGst: num(a.withGst), receivedAmount: num(a.receivedAmount), receivedOn: date(a.receivedOn),
+    gstPct: num(a.gstPct), withGst: num(a.withGst), receivedAmount: num(a.receivedAmount), receivedOn: date(a.receivedOn), receiptNo: str(a.receiptNo, 100),
     remarks: str(a.remarks, 1000), createdAt: str(a.createdAt, 40), updatedAt: new Date().toISOString()
   };
   const errs = [];

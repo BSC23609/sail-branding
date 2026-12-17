@@ -825,7 +825,7 @@ function renderStmt(){
         <td class="n">${a&&withGstOf(a)?fmt2(withGstOf(a)).replace(/\.00$/,'')+`<div class="hint">GST ${gstPctOf(a)}%</div>`:''}</td>
         <td class="n">${a&&receivedOf(a)!==null?fmt2(receivedOf(a)).replace(/\.00$/,''):''}</td>
         <td>${a&&matchOf(a).label?`<span class="chip ${matchOf(a).cls}">${matchOf(a).label}</span>`:''}</td>
-        <td>${a?`${esc(a.claimStatus&&a.claimStatus!=='Not claimed'?a.claimStatus:'')}${a.cnNo||a.cnAmount?`<div class="hint">CN ${esc(a.cnNo||'')}${a.cnAmount?' · '+inr(a.cnAmount):''}</div>`:''}<div class="hint">${a.status}</div>`:''}</td></tr>`;
+        <td>${a?`${esc(a.claimStatus&&a.claimStatus!=='Not claimed'?a.claimStatus:'')}${a.claimSubmittedOn&&['Claim submitted to SAIL','Claim received'].includes(a.claimStatus)?`<div class="hint">Submitted ${fmtD(new Date(a.claimSubmittedOn))}</div>`:''}${a.receiptNo||a.receivedOn?`<div class="hint">${a.receiptNo?'Rcpt '+esc(a.receiptNo):''}${a.receiptNo&&a.receivedOn?' · ':''}${a.receivedOn?fmtD(new Date(a.receivedOn)):''}</div>`:''}${a.cnNo||a.cnAmount?`<div class="hint">CN ${esc(a.cnNo||'')}${a.cnAmount?' · '+inr(a.cnAmount):''}</div>`:''}<div class="hint">${a.status}</div>`:''}</td></tr>`;
     }
     const diff=p.accrued-spent, nq=nextQ(S.fy,q);
     const gT=ex.reduce((s,a)=>s+withGstOf(a),0), rcv=ex.filter(a=>receivedOf(a)!==null), rT=rcv.reduce((s,a)=>s+receivedOf(a),0), rDue=rcv.reduce((s,a)=>s+withGstOf(a),0), rD=Math.round((rT-rDue)*100)/100;
@@ -880,7 +880,7 @@ function addBlock(ws,r,P,fy,q){
       if(withGstOf(a)){row.getCell(8).value=withGstOf(a);}
       if(receivedOf(a)!==null){row.getCell(9).value=receivedOf(a);}
       const mt=matchOf(a); if(mt.label){const c=row.getCell(10);c.value=mt.label;c.font={bold:true,color:{argb:mt.key==='matched'?'FF1D7A46':mt.key==='short'?'FFC00000':mt.key==='excess'?'FF9A6200':'FF777777'}};}
-      row.getCell(11).value=[a.claimStatus&&a.claimStatus!=='Not claimed'?a.claimStatus:'',a.status,a.cnNo||a.cnAmount?`CN ${a.cnNo||''}${a.cnAmount?' '+Math.round(a.cnAmount).toLocaleString('en-IN'):''}`.trim():''].filter(Boolean).join(' / ');
+      row.getCell(11).value=[a.claimStatus&&a.claimStatus!=='Not claimed'?a.claimStatus:'',a.status,a.claimSubmittedOn&&['Claim submitted to SAIL','Claim received'].includes(a.claimStatus)?'Submitted '+a.claimSubmittedOn:'',a.receiptNo?'Rcpt '+a.receiptNo+(a.receivedOn?' ('+a.receivedOn+')':''):'',a.cnNo||a.cnAmount?`CN ${a.cnNo||''}${a.cnAmount?' '+Math.round(a.cnAmount).toLocaleString('en-IN'):''}`.trim():''].filter(Boolean).join(' / ');
       if(a.status==='Rejected') for(let c=4;c<=11;c++) row.getCell(c).font={color:{argb:'FF8A8A8A'},italic:true};
     }
     row.getCell(2).numFmt='#,##0.00';row.getCell(3).numFmt=INR2;row.getCell(7).numFmt=INR0;row.getCell(8).numFmt=INR2;row.getCell(9).numFmt=INR2;
@@ -1041,11 +1041,20 @@ function openAct(id){
       <div class="f"><label>Invoice amount without GST (₹)</label><input type="number" min="0" id="aAct" value="${a.actualAmount??''}" ${ro}></div>
       <div class="f"><label>GST %</label><input type="number" min="0" max="100" step="0.01" id="aGst" value="${a.gstPct??S.cfg.gstPct??18}" ${ro}></div>
       <div class="f"><label>Amount with GST (₹) <span class="hint" style="font-weight:400">— auto, edit if invoice differs</span></label><input type="number" min="0" step="0.01" id="aWGst" value="${a.withGst??''}" placeholder="auto" ${ro}></div>
-      <div class="f"><label>Amount received from SAIL (₹)</label><input type="number" min="0" step="0.01" id="aRcv" value="${a.receivedAmount??''}" ${ro}></div>
-      <div class="f"><label>Received on</label><input type="date" id="aRcvD" value="${esc(a.receivedOn)}" ${ro}></div>
-      <div class="f"><label>Received vs with-GST</label><div id="aMatch" style="padding:7px 0"></div></div>
-      <div class="f"><label>Claim submitted on</label><input type="date" id="aClaimD" value="${esc(a.claimSubmittedOn)}" ${ro}></div>
       <div class="f"><label>Claim status</label><select id="aClaim" ${ro}>${CLAIMS.map(c=>`<option ${c===(a.claimStatus||'Not claimed')?'selected':''}>${c}</option>`).join('')}</select></div>
+      <div class="f w3 claimBox" style="display:${['Claim submitted to SAIL','Claim received'].includes(a.claimStatus)?'':'none'};background:#f3f7fd;border:1px solid #dbe5f5;border-radius:8px;padding:10px 12px">
+        <div style="font-weight:600;color:var(--navy);margin-bottom:8px">Claim &amp; payment details</div>
+        <div class="form">
+          <div class="f"><label>Claim submitted on</label><input type="date" id="aClaimD" value="${esc(a.claimSubmittedOn)}" ${ro}></div>
+          <div class="f"><label>Amount received from SAIL (₹)</label><input type="number" min="0" step="0.01" id="aRcv" value="${a.receivedAmount??''}" ${ro}></div>
+          <div class="f"><label>Received on</label><input type="date" id="aRcvD" value="${esc(a.receivedOn)}" ${ro}></div>
+          <div class="f"><label>Payment receipt no.</label><input id="aRcpt" value="${esc(a.receiptNo)}" ${ro} placeholder="UTR / receipt / voucher no."></div>
+          <div class="f w2"><label>Received vs amount with GST</label><div id="aMatch" style="padding:7px 0"></div></div>
+          <div class="f"><label>Credit note no.</label><input id="aCnNo" value="${esc(a.cnNo)}" ${ro}></div>
+          <div class="f"><label>Credit note date</label><input type="date" id="aCnD" value="${esc(a.cnDate)}" ${ro}></div>
+          <div class="f"><label>Credit note amount (₹)</label><input type="number" min="0" id="aCnAmt" value="${a.cnAmount??''}" ${ro}></div>
+        </div>
+      </div>
       <div class="f w3 giftBox" style="display:${isGift(a.category)?'':'none'};background:var(--warnbg);border-radius:8px;padding:10px 12px">
         <div style="font-weight:600;color:var(--warn);margin-bottom:6px">Gifting limit — ${S.cfg.giftCapPct}% of the quarter's budget</div>
         <div class="form" style="grid-template-columns:2fr 1fr">
@@ -1053,9 +1062,6 @@ function openAct(id){
           <div class="f"><label>SAIL approval ref. for the excess</label><input id="aGiftRef" value="${esc(a.giftSailRef)}" ${ro}></div>
         </div>
       </div>
-      <div class="f"><label>Credit note no.</label><input id="aCnNo" value="${esc(a.cnNo)}" ${ro}></div>
-      <div class="f"><label>Credit note date</label><input type="date" id="aCnD" value="${esc(a.cnDate)}" ${ro}></div>
-      <div class="f"><label>Credit note amount (₹)</label><input type="number" min="0" id="aCnAmt" value="${a.cnAmount??''}" ${ro}></div>
       <div class="f w3"><label>Remarks</label><textarea id="aRem" rows="2" ${ro}>${esc(a.remarks)}</textarea></div>
     </div>
     <div style="margin-top:16px;border-top:1px solid var(--line);padding-top:12px"><h3>Documents</h3>
@@ -1078,6 +1084,9 @@ function openAct(id){
     const calc=withGstOf({...f,withGst:null}); $('aWGst').placeholder=calc?('auto: '+inrP(calc)):'auto';
     const m=matchOf(f); $('aMatch').innerHTML=m.label?`<span class="chip ${m.cls}">${m.label}</span> <span class="hint">with GST ${inrP(withGstOf(f))}</span>`:'<span class="hint">Enter the invoice amount first</span>';};
   ['aEst','aAppAmt','aAct','aGst','aWGst','aRcv','aStatus'].forEach(i=>{$(i).addEventListener('input',mUpd);$(i).addEventListener('change',mUpd);}); mUpd();
+  const claimShow=()=>{document.querySelector('.claimBox').style.display=['Claim submitted to SAIL','Claim received'].includes($('aClaim').value)?'':'none';};
+  $('aClaim').addEventListener('change',()=>{ if($('aClaim').value==='Claim submitted to SAIL'&&!$('aClaimD').value) $('aClaimD').value=S.asOf; if($('aClaim').value==='Claim received'&&!$('aRcvD').value&&$('aRcv').value) $('aRcvD').value=S.asOf; claimShow(); });
+  $('aRcv').addEventListener('change',()=>{ if($('aRcv').value!==''&&$('aClaim').value!=='Claim received'){ $('aClaim').value='Claim received'; if(!$('aRcvD').value) $('aRcvD').value=S.asOf; claimShow(); } });
   $('aCat').onchange=()=>{document.querySelector('.giftBox').style.display=isGift($('aCat').value)?'':'none';};
   $('aStatus').onchange=()=>{const s=$('aStatus').value;if(s==='Sent to SAIL'&&!$('aSub').value)$('aSub').value=S.asOf;if(s==='Approved by SAIL'){if(!$('aApp').value)$('aApp').value=S.asOf;if(!$('aAppAmt').value)$('aAppAmt').value=$('aEst').value;}};
   bindDocs(document.getElementById('modalRoot'));
@@ -1086,7 +1095,7 @@ function openAct(id){
   if($('aSave')) $('aSave').onclick=async()=>{
     const n={title:$('aTitle').value.trim(),category:$('aCat').value,prod:$('aProd').value,pot:$('aPot').value,vendor:$('aVendor').value.trim(),plannedOn:$('aPlan').value,
       estAmount:+$('aEst').value||0,status:$('aStatus').value,sailRef:$('aRef').value.trim(),submittedOn:$('aSub').value,approvedOn:$('aApp').value,
-      approvedAmount:$('aAppAmt').value===''?null:+$('aAppAmt').value,actualAmount:$('aAct').value===''?null:+$('aAct').value,gstPct:$('aGst').value===''?null:+$('aGst').value,withGst:$('aWGst').value===''?null:+$('aWGst').value,receivedAmount:$('aRcv').value===''?null:+$('aRcv').value,receivedOn:$('aRcvD').value,invoiceNo:$('aInv').value.trim(),invoiceDate:$('aInvD').value,claimStatus:$('aClaim').value,claimSubmittedOn:$('aClaimD').value,cnNo:$('aCnNo').value.trim(),cnDate:$('aCnD').value,cnAmount:$('aCnAmt').value===''?null:+$('aCnAmt').value,giftReason:$('aGiftWhy').value.trim(),giftSailRef:$('aGiftRef').value.trim(),remarks:$('aRem').value.trim(),updatedAt:new Date().toISOString()};
+      approvedAmount:$('aAppAmt').value===''?null:+$('aAppAmt').value,actualAmount:$('aAct').value===''?null:+$('aAct').value,gstPct:$('aGst').value===''?null:+$('aGst').value,withGst:$('aWGst').value===''?null:+$('aWGst').value,receivedAmount:$('aRcv').value===''?null:+$('aRcv').value,receivedOn:$('aRcvD').value,receiptNo:$('aRcpt').value.trim(),invoiceNo:$('aInv').value.trim(),invoiceDate:$('aInvD').value,claimStatus:$('aClaim').value,claimSubmittedOn:$('aClaimD').value,cnNo:$('aCnNo').value.trim(),cnDate:$('aCnD').value,cnAmount:$('aCnAmt').value===''?null:+$('aCnAmt').value,giftReason:$('aGiftWhy').value.trim(),giftSailRef:$('aGiftRef').value.trim(),remarks:$('aRem').value.trim(),updatedAt:new Date().toISOString()};
     const {errs,warns}=validate(n,id);
     if(errs.length){$('aErr').textContent=errs.join('\n');$('aSave').textContent='Save';delete $('aSave').dataset.ok;return;}
     const sig=warns.join('|');
@@ -1150,8 +1159,8 @@ function bind(){
   if(g('fStatus')) g('fStatus').onchange=e=>{S.actFilter.status=e.target.value;render();};
   if(g('fQ')) g('fQ').oninput=e=>{S.actFilter.q=e.target.value;clearTimeout(S.qt);S.qt=setTimeout(()=>{render();const f=g('fQ');f.focus();f.setSelectionRange(f.value.length,f.value.length);},300);};
   if(g('copyCsv')) g('copyCsv').onclick=async()=>{
-    const head=['Type of expense','Category','Product','Budget quarter','Vendor','Planned','Status','SAIL ref','Sent on','Approved on','Estimated (excl GST)','Approved amt','Invoice amt (excl GST)','GST %','Amount with GST','Amount received','Match','Invoice no','Invoice date','Claim status','Credit note no','Credit note date','Credit note amt','Documents','Remarks'];
-    const rows=S.acts.map(a=>{const[,fy,q]=a.pot.split('_');return [a.title,a.category,PRODS.find(p=>p.k===a.prod).name,qLabel(+fy,+q.slice(1)),a.vendor,a.plannedOn,a.status,a.sailRef,a.submittedOn,a.approvedOn,a.estAmount,a.approvedAmount??'',a.actualAmount??'',gstPctOf(a),withGstOf(a)||'',receivedOf(a)??'',matchOf(a).label,a.invoiceNo,a.invoiceDate,a.claimStatus,a.cnNo||'',a.cnDate||'',a.cnAmount??'',filesFor('activity',a.id).length,a.remarks];});
+    const head=['Type of expense','Category','Product','Budget quarter','Vendor','Planned','Status','SAIL ref','Sent on','Approved on','Estimated (excl GST)','Approved amt','Invoice amt (excl GST)','GST %','Amount with GST','Amount received','Received on','Payment receipt no','Match','Invoice no','Invoice date','Claim status','Credit note no','Credit note date','Credit note amt','Documents','Remarks'];
+    const rows=S.acts.map(a=>{const[,fy,q]=a.pot.split('_');return [a.title,a.category,PRODS.find(p=>p.k===a.prod).name,qLabel(+fy,+q.slice(1)),a.vendor,a.plannedOn,a.status,a.sailRef,a.submittedOn,a.approvedOn,a.estAmount,a.approvedAmount??'',a.actualAmount??'',gstPctOf(a),withGstOf(a)||'',receivedOf(a)??'',a.receivedOn||'',a.receiptNo||'',matchOf(a).label,a.invoiceNo,a.invoiceDate,a.claimStatus,a.cnNo||'',a.cnDate||'',a.cnAmount??'',filesFor('activity',a.id).length,a.remarks];});
     const csv=[head,...rows].map(r=>r.map(v=>`"${String(v??'').replace(/"/g,'""')}"`).join(',')).join('\n');
     try{await navigator.clipboard.writeText(csv);toast('Copied — paste into Excel');}catch(_){toast('Copy was blocked by the browser');}
   };
