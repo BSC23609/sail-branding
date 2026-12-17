@@ -826,7 +826,7 @@ function renderStmt(){
         <td class="n">${a?fmt2(committedAmt(a)).replace(/\.00$/,''):''}</td>
         <td class="n">${a&&withGstOf(a)?fmt2(withGstOf(a)).replace(/\.00$/,'')+`<div class="hint">GST ${gstPctOf(a)}%</div>`:''}</td>
         <td class="n">${a&&receivedOf(a)!==null?fmt2(receivedOf(a)).replace(/\.00$/,'')+(tdsOf(a)?`<div class="hint">+ TDS ${fmt2(tdsOf(a)).replace(/\.00$/,'')}</div>`:''):''}</td>
-        <td>${a&&matchOf(a).label?`<span class="chip ${matchOf(a).cls}">${matchOf(a).label}</span>`:''}</td>
+        <td>${a&&matchOf(a).label?`<span class="chip ${matchOf(a).cls}">${matchOf(a).label}</span>${receivedOf(a)!==null?`<div class="hint" style="margin-top:4px;line-height:1.35">Due ${fmt2(withGstOf(a)).replace(/\.00$/,'')} (GST ${gstPctOf(a)}%)<br>Got ${fmt2(receivedOf(a)+tdsOf(a)).replace(/\.00$/,'')}${tdsOf(a)?` (incl. TDS ${fmt2(tdsOf(a)).replace(/\.00$/,'')})`:' · no TDS entered'}</div>`:''}`:''}</td>
         <td>${a?`${esc(a.claimStatus&&a.claimStatus!=='Not claimed'?a.claimStatus:'')}${a.claimSubmittedOn&&['Claim submitted to SAIL','Claim received'].includes(a.claimStatus)?`<div class="hint">Submitted ${fmtD(new Date(a.claimSubmittedOn))}</div>`:''}${a.receiptNo||a.receivedOn?`<div class="hint">${a.receiptNo?'Rcpt '+esc(a.receiptNo):''}${a.receiptNo&&a.receivedOn?' · ':''}${a.receivedOn?fmtD(new Date(a.receivedOn)):''}</div>`:''}${a.cnNo||a.cnAmount?`<div class="hint">CN ${esc(a.cnNo||'')}${a.cnAmount?' · '+inr(a.cnAmount):''}</div>`:''}<div class="hint">${a.status}</div>`:''}</td></tr>`;
     }
     const diff=p.accrued-spent, nq=nextQ(S.fy,q);
